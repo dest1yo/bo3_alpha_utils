@@ -21,33 +21,29 @@ impl SafeZStream {
 unsafe impl Sync for SafeZStream {}
 unsafe impl Send for SafeZStream {}
 
-impl ops::Deref for SafeZStream {
-    type Target = z_stream;
+// impl ops::Deref for SafeZStream {
+//     type Target = z_stream;
+//
+//     fn deref(&self) -> &Self::Target {
+//         &self.inner
+//     }
+// }
 
-    fn deref(&self) -> &Self::Target {
-        &self.inner
-    }
-}
-
-impl ops::DerefMut for SafeZStream {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.inner
-    }
-}
+// impl ops::DerefMut for SafeZStream {
+//     fn deref_mut(&mut self) -> &mut Self::Target {
+//         &mut self.inner
+//     }
+// }
 
 pub struct ZlibDecompressor {
     /// Zlib stream
     pub stream: SafeZStream,
-
-    // Test
-    pub read_offset: usize,
 }
 
 impl ZlibDecompressor {
     pub fn new() -> Self {
         Self {
             stream: SafeZStream::new(),
-            read_offset: 0,
         }
     }
 
@@ -98,13 +94,8 @@ impl ZlibDecompressor {
 
                     // There are some errors in the data buffer. This should not happen
                     eprintln!("inflate error: {}", err);
-                    eprintln!("total_in: {}", stream.total_in);
-                    eprintln!("avail_in: {}", stream.avail_in);
-                    eprintln!("avail_out: {}", stream.avail_out);
 
                     panic!("inflate failed");
-
-                    break;
                 }
                 _ => {
                     // There are some errors. This should not happen
@@ -118,8 +109,6 @@ impl ZlibDecompressor {
                     }
 
                     panic!("inflate failed");
-
-                    break;
                 }
             }
         }

@@ -7,6 +7,7 @@ mod structs;
 mod tests;
 mod utils;
 
+// TODO: Use results instead of unwraps and panics
 fn main() {
     utils::set_cwd_to_exe_dir().unwrap();
 
