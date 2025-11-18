@@ -1,0 +1,18 @@
+[package]
+name = "bo3_alpha_utils"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "bo3_alpha_utils"
+path = "src/main.rs"
+
+[build-dependencies]
+embed-manifest = "1.4.0"
+winresource = "0.1.23"
+
+[dependencies]
+libz-rs-sys = { version = "0.5.2", features = ["rust-allocator"] }
+walkdir = "2.5.0"
+#ctr = "0.10.0-rc.1"
+#aes = "0.9.0-rc.1"
