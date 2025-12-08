@@ -7,7 +7,6 @@ pub use std::{
     ffi::CStr,
     fs::{self, File},
     io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write},
-    ops,
     path::Path,
 };
 

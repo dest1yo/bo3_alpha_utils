@@ -1,9 +1,11 @@
 use crate::prelude::*;
 use crate::structs::XFile;
 
-// use aes::{Aes256, cipher::StreamCipher};
-// use ctr::{Ctr128LE, cipher::KeyIvInit};
+use aes::{Aes256, cipher::StreamCipher};
+use ctr::{Ctr128LE, cipher::KeyIvInit};
 use libz_rs_sys::*;
+
+include!(concat!(env!("OUT_DIR"), "/codegen.rs"));
 
 #[derive(Default)]
 pub struct SafeZStream {
@@ -20,20 +22,6 @@ impl SafeZStream {
 
 unsafe impl Sync for SafeZStream {}
 unsafe impl Send for SafeZStream {}
-
-// impl ops::Deref for SafeZStream {
-//     type Target = z_stream;
-//
-//     fn deref(&self) -> &Self::Target {
-//         &self.inner
-//     }
-// }
-
-// impl ops::DerefMut for SafeZStream {
-//     fn deref_mut(&mut self) -> &mut Self::Target {
-//         &mut self.inner
-//     }
-// }
 
 pub struct ZlibDecompressor {
     /// Zlib stream
@@ -120,7 +108,7 @@ impl ZlibDecompressor {
 
         let result_size = stream.total_out as usize;
 
-        // All compressed blocks have been decompressed
+        // All blocks have been decompressed
         if ended {
             unsafe { inflateReset(stream) };
         }
@@ -128,11 +116,6 @@ impl ZlibDecompressor {
         result_size
     }
 }
-
-// const FF_KEY: [u8; 32] = [
-//     0x2c, 0xa0, 0x5c, 0x8c, 0x0b, 0x4b, 0x16, 0xda, 0xe1, 0x19, 0x0a, 0x97, 0x64, 0xfd, 0xc6, 0x40,
-//     0xdd, 0x8c, 0x5d, 0xb1, 0x9e, 0xe3, 0x20, 0x40, 0xe0, 0x22, 0x7c, 0x28, 0xaf, 0x93, 0x9b, 0x2c,
-// ];
 
 const OUTPUT_DIR: &str = "output";
 
@@ -144,7 +127,7 @@ pub fn decompress_file<P: AsRef<Path>>(path: P) {
     let file = File::open(path).unwrap();
     let mut reader = BufReader::new(file);
 
-    let ff_header = reader.read_struct::<XFile>().unwrap();
+    let mut ff_header = reader.read_struct::<XFile>().unwrap();
     let output_size = ff_header.size as usize;
 
     if output_size == 0 {
@@ -154,18 +137,10 @@ pub fn decompress_file<P: AsRef<Path>>(path: P) {
 
     let mut output = vec![0u8; output_size];
 
-    // let mut crypt_cipher = if ff_header.encrypted != 0 {
-    //     let cipher = Ctr128LE::<Aes256>::new_from_slices(&FF_KEY, &ff_header.aes_iv)
-    //         .expect("Invalid key or IV length");
-    //
-    //     Some(cipher)
-    // } else {
-    //     None
-    // };
-
     let mut worker = ZlibDecompressor::new();
     worker.init();
 
+    let ff_name = ff_header.fastfile_name();
     let mut offset: usize = 0;
 
     while reader.remaining_size().unwrap() >= 4 {
@@ -175,14 +150,28 @@ pub fn decompress_file<P: AsRef<Path>>(path: P) {
             break;
         }
 
-        let block_data = reader.read_array::<u8>(block_size as usize).unwrap();
+        let mut block_data = reader.read_array::<u8>(block_size as usize).unwrap();
 
-        // if let Some(cipher) = &mut crypt_cipher {
-        //     cipher.apply_keystream(&mut block_data);
-        // }
+        if ff_header.encrypted != 0 {
+            if let Some(bytes) = FF_KEYS_MAP.get(ff_name.as_str()) {
+                let mut cipher = Ctr128LE::<Aes256>::new_from_slices(bytes, &ff_header.aes_iv)
+                    .expect("Invalid key or IV length");
+
+                cipher.apply_keystream(&mut block_data);
+            } else {
+                eprintln!(
+                    "No decryption key found for file `{}`, skipping...",
+                    ff_name
+                );
+
+                return;
+            }
+        };
 
         let result_size = worker.decompress(&block_data, &mut output[offset..]);
+
         offset += result_size;
+        ff_header.update_aes_iv(block_size as u64);
     }
 
     let output_path = format!(
